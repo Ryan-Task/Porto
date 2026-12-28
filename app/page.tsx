@@ -1,891 +1,545 @@
 "use client";
 
 import Image from "next/image";
-import { motion, AnimatePresence } from "framer-motion"; // Import AnimatePresence
-import { useState } from "react";
+import { Fragment, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { createClient } from "@supabase/supabase-js";
+import WorkshopDecorations from "../components/WorkshopDecorations";
+import PortfolioFolders from "../components/PortfolioFolders";
+import InteractiveIdCard from "../components/InteractiveIdCard";
+import AboutPortrait from "../components/AboutPortrait";
+import IntroLoader from "../components/IntroLoader";
+import SocialLinks from "../components/SocialLinks";
+import CommunityCorner from "../components/CommunityCorner";
+import type { PortfolioComment } from "../components/CommunityCorner";
+import type { DroneWarScore } from "../components/DroneWarGame";
+import { supabase as communitySupabase } from "../lib/supabase";
 
-const companies = [
-  "Google",
-  "Microsoft",
-  "Spotify",
-  "Amazon",
-  "Apple",
-  "Netflix",
-  "Meta",
-  "Tesla",
-  "Airbnb",
-  "Uber",
-];
+function renderHeroWords(phrase: string, startIndex: number) {
+  let letterIndex = startIndex;
+
+  return phrase.split(" ").map((word, wordIndex) => (
+    <Fragment key={`${startIndex}-${wordIndex}`}>
+      {wordIndex > 0 && " "}
+      <span className="hero-title__word">
+        {Array.from(word).map((letter) => {
+          const index = letterIndex;
+          letterIndex += 1;
+
+          return (
+            <span
+              className="hero-title__letter"
+              key={index}
+              style={
+                {
+                  "--letter-index": index,
+                  "--letter-x": `${((index * 19) % 91) - 45}px`,
+                  "--letter-y": `${((index * 31) % 81) - 40}px`,
+                  "--letter-rotation": `${((index * 13) % 45) - 22}deg`,
+                } as CSSProperties
+              }
+            >
+              {letter}
+            </span>
+          );
+        })}
+      </span>
+    </Fragment>
+  ));
+}
+
+const supabase = createClient(
+  "https://dydbrokaasnezuvebpnr.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhbGciOiJIUzI1NiIsInJlZiI6ImR5ZGJyb2thYXNuZXp1dmVicG5yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQ3NTg3MTYsImV4cCI6MjA4MDMzNDcxNn0.qIDi0-RHbIRq8mvuXzBLIn-XpXkjsEv3ikMOmKWEOj0"
+);
+
+async function loadPortfolioComments(): Promise<PortfolioComment[]> {
+  const { data, error } = await communitySupabase
+    .from("portfolio_comments")
+    .select("id, display_name, content, created_at")
+    .order("created_at", { ascending: false })
+    .limit(30);
+
+  if (error) throw error;
+  return data ?? [];
+}
+
+async function postPortfolioComment(
+  displayName: string,
+  content: string,
+): Promise<PortfolioComment> {
+  const { data, error } = await communitySupabase
+    .from("portfolio_comments")
+    .insert({ display_name: displayName, content })
+    .select("id, display_name, content, created_at")
+    .single();
+
+  if (error) throw error;
+  if (!data) throw new Error("The comment was not returned after saving.");
+  return data;
+}
+
+async function loadDroneWarScores(): Promise<DroneWarScore[]> {
+  const { data, error } = await communitySupabase
+    .from("drone_war_scores")
+    .select("id, player_name, score, created_at")
+    .order("score", { ascending: false })
+    .order("created_at", { ascending: true })
+    .limit(5);
+
+  if (error) throw error;
+  return data ?? [];
+}
+
+async function saveDroneWarScore(
+  playerName: string,
+  score: number,
+): Promise<DroneWarScore> {
+  const { data, error } = await communitySupabase
+    .from("drone_war_scores")
+    .insert({ player_name: playerName, score })
+    .select("id, player_name, score, created_at")
+    .single();
+
+  if (error) throw error;
+  if (!data) throw new Error("The score was not returned after saving.");
+  return data;
+}
 
 const projects = [
   {
-    title: "Project 1",
-    img: "/project.png",
+    title: "Repair Service Platform",
+    category: "WEB PLATFORM",
+    image: "/project.png",
     description:
-      "A comprehensive This website is an electronic repair service platform equipped with a CMS for managing services, customers, and orders. It also supports generating printable repair receipts and integrates Midtrans for secure online payments.",
+      "A repair service platform with a CMS for managing services, customers, and orders, plus printable receipts and Midtrans payments.",
+    stack: "WEB DEVELOPMENT / CMS / PAYMENTS",
   },
   {
-    title: "Project 2",
-    img: "/project2.png",
+    title: "Real Time Data Experience",
+    category: "INTERACTIVE PRODUCT",
+    image: "/project2.png",
     description:
-      "An innovative mobile-first application focused on real-time data visualization and seamless user interaction.",
+      "A mobile app focused on real time data visualization and clear, responsive interactions.",
+    stack: "FRONTEND / DATA VISUALIZATION",
   },
   {
-    title: "Project 3",
-    img: "/project3.png",
+    title: "Smart School Platform",
+    category: "AI / IOT / WEB",
+    image: "/project3.png",
     description:
-      "A comprehensive school website featuring an AI chatbot, IoT RFID-based student attendance system, and an integrated online library.",
+      "A school website combining an AI chatbot, RFID student attendance, and an integrated online library.",
+    stack: "WEB DEVELOPMENT / AI / RFID",
   },
   {
-    title: "Project 4",
-    img: "",
-    description: "Upcoming",
+    title: "Smart Car Wash Booking App",
+    category: "MOBILE APP / BOOKING SYSTEM",
+    image: "/smart-carwash-booking-app.jpeg",
+    imageVariant: "mobile" as const,
+    description:
+      "A mobile car wash booking system with an admin dashboard for managing bookings and service operations.",
+    stack: "MOBILE APPLICATION / SMART BOOKING / ADMIN DASHBOARD",
   },
   {
-    title: "Project 5",
-    img: "",
-    description: "Upcoming",
-  },
-  {
-    title: "Project 6",
-    img: "",
-    description: "Upcoming",
+    title: "SIGAB Flood Risk Dashboard",
+    category: "GIS / FLOOD RISK",
+    image: "/sigab-flood-risk-dashboard.png",
+    description:
+      "A geographic flood information system for checking local flood risk, weather forecasts, flood history, rainfall, and early warnings down to village level.",
+    stack: "GEOGRAPHIC INFORMATION / WEATHER / EARLY WARNING",
   },
 ];
 
-const recognitions = [
+const certificates = [
   {
-    name: "Web Developer Intern",
-    year: "2025",
-    img: "/award1.jpg", // Updated image
+    title: "Software Engineering Competency Level 1",
+    category: "AMIGROUP / 2025",
     description:
-      "Completed an internship focused on web development at CV Hexa Integra Mandiri, contributing to internal projects and professional workflows.",
+      "Competency certificate in Software Engineering, awarded after the Level 1 skills assessment.",
+    image: "/certificates/ami-software-engineering-level-1-2025.jpeg",
   },
   {
-    name: "Garuda Spark",
-    year: "2025",
-    img: "/award.jpg", // Updated image
+    title: "Software Engineering Competency",
+    category: "MASPION IT / 2026",
     description:
-      "Participated in the Garuda Spark training and competition, honing skills in software development and innovation.",
+      "Software Engineering skills competency certificate from SMK Negeri 2 Buduran and Maspion IT.",
+    image: "/certificates/maspion-software-engineering-2026.jpeg",
   },
   {
-    name: "Tech Recognition",
-    year: "2025",
-    img: "", // Cleared image for Upcoming state
-    description: "Upcoming", // Changed description to Upcoming
+    title: "Gauda Spark Digital Innovation",
+    category: "PARTICIPANT / 2026",
+    description:
+      "Participant recognition for a digital innovation and technology solution challenge.",
+    image: "/certificates/gauda-spark-digital-innovation.jpeg",
   },
   {
-    name: "Behance Feature",
-    year: "2024",
-    img: "",
-    description: "Upcoming",
+    title: "Logicodix 2026",
+    category: "UNESA / 2026",
+    description:
+      "Participant certificate for Logicodix 2026, themed NextGen Digital Innovation.",
+    image: "/certificates/logicodix-unesa-2026.jpeg",
   },
   {
-    name: "Product Hunt",
-    year: "2023",
-    img: "",
-    description: "Upcoming",
+    title: "Certified English Learner",
+    category: "KARYA INSPIRASI / 2024",
+    description:
+      "Recognition for completing the Karya Inspirasi Indonesia English Training Program.",
+    image: "/certificates/karya-inspirasi-english-training.png",
   },
   {
-    name: "Community Choice",
-    year: "2021",
-    img: "",
-    description: "Upcoming",
+    title: "Proactive Robotics Industry Visit",
+    category: "INDUSTRIAL VISIT / 2024",
+    description:
+      "Certificate of participation in an industrial visit to Proactive Robotika.",
+    image: "/certificates/proactive-robotics-industrial-visit-2024.png",
+  },
+  {
+    title: "Internship Certificate",
+    category: "HEXA INTEGRA MANDIRI / 2025",
+    description:
+      "Completed a six month Software Engineering internship with an excellent rating.",
+    image: "/certificates/hexa-integra-internship-2025.png",
+  },
+];
+
+const awards = [
+  {
+    title: "Most Innovative Team",
+    category: "JHIC / 2025",
+    image: "/jhic-most-innovative-team-2025.jpeg",
+    description:
+      "Appreciation award for contributions and achievements as Most Innovative Team in the Jagoan Hosting Infra Competition.",
+  },
+];
+
+const experience = [
+  {
+    role: "Web Developer, Freelance Team",
+    organization: "Heptabyte",
+    period: "2025 to present",
+    description:
+      "Building custom web solutions with a small team, from early concepts through deployment.",
+  },
+  {
+    role: "Web Developer Intern",
+    organization: "CV Hexa Integra Mandiri",
+    period: "2025",
+    description:
+      "Contributed to internal web projects and learned professional development workflows.",
+  },
+];
+
+const education = [
+  {
+    program: "Telecommunications Engineering",
+    institution: "Politeknik Elektronika Negeri Surabaya (PENS)",
+    period: "CURRENT",
+    description: "Currently studying Telecommunications Engineering at PENS.",
+  },
+  {
+    program: "Software Engineering",
+    institution: "SMKN 2 Buduran Sidoarjo",
+    period: "2023 to 2026",
+    description:
+      "Vocational study focused on software development, web programming, and databases.",
+  },
+  {
+    program: "Junior High School",
+    institution: "SMPN 2 Sidoarjo",
+    period: "2020 to 2023",
+    description: "",
   },
 ];
 
 export default function Home() {
-  // Supabase client using provided URL and anon key
-  const supabase = createClient(
-    "https://dydbrokaasnezuvebpnr.supabase.co",
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5ZGJyb2thYXNuZXp1dmVicG5yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQ3NTg3MTYsImV4cCI6MjA4MDMzNDcxNn0.qIDi0-RHbIRq8mvuXzBLIn-XpXkjsEv3ikMOmKWEOj0"
-  );
-
+  const heroRef = useRef<HTMLElement>(null);
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
-  const [selectedAward, setSelectedAward] = useState<{
-    name: string;
-    year: string;
-    description: string;
-    img?: string; // Add optional img property
-  } | null>(null); // New state for modal
 
-  const [selectedProject, setSelectedProject] = useState<{
-    title: string;
-    img: string;
-    description: string;
-  } | null>(null);
-
-  async function handleContactSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function handleContactSubmit(
+    event: React.FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
     setSubmitting(true);
     setStatus(null);
-    const form = e.currentTarget;
+
+    const form = event.currentTarget;
     const formData = new FormData(form);
     const name = String(formData.get("name") || "");
     const email = String(formData.get("email") || "");
     const message = String(formData.get("message") || "");
 
     try {
-      // REMOVED: Hardcoded sign-in. Ensure your Supabase 'contacts' table RLS policy allows public inserts.
-      // If you must sign in, ensure the email is a valid email address, not a username.
-      /*
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: "Ryan-Task", // This likely needs to be a real email like 'ryan@example.com'
-        password: "/?!fu$SiRB4N4Qn",
+      const { error } = await supabase.from("contacts").insert({
+        name,
+        email,
+        message,
+        created_at: new Date().toISOString(),
       });
-      if (signInError) throw signInError;
-      */
 
-      const { error: insertError } = await supabase
-        .from("contacts")
-        .insert({ name, email, message, created_at: new Date().toISOString() });
+      if (error) throw error;
 
-      if (insertError) throw insertError;
-
-      // Send email notification via API route
       await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, email, message }),
       });
 
-      setStatus("Message sent successfully.");
+      setStatus("Thanks, your message has been sent.");
       form.reset();
-    } catch (err: any) {
-      setStatus(err?.message || "Failed to send message.");
+    } catch (error: unknown) {
+      setStatus(
+        error instanceof Error ? error.message : "Unable to send your message.",
+      );
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="min-h-screen bg-zinc-50 font-sans dark:bg-black" id="top">
-      {/* Full-bleed Hero */}
-      <motion.section
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: "easeOut" }}
-        className="relative w-full"
+    <main id="top">
+      <IntroLoader />
+      <section
+        ref={heroRef}
+        className="hero-section"
+        aria-labelledby="hero-title"
       >
-        <div className="relative h-[450px] sm:h-[520px] overflow-hidden">
-          <video
-            autoPlay
-            loop
-            muted
-            playsInline
-            className="absolute inset-0 h-full w-full object-cover scale-100"
-          >
-            <source src="/background.mp4" type="video/mp4" />
-          </video>
-          <div className="absolute inset-0 bg-black/20 dark:bg-black/30" />
-          <div className="relative z-10 mx-auto max-w-7xl h-full px-6 sm:px-8 flex flex-col-reverse justify-center gap-4 sm:flex-row sm:items-center sm:justify-between pt-32 sm:pt-0">
-            <div className="max-w-2xl text-center sm:text-left">
-              <h1 className="text-4xl sm:text-5xl font-semibold tracking-tight text-white">
-                Hi, I&apos;m Aryanto Tri Nashrullah
-              </h1>
-              <p className="mt-3 text-zinc-100/90 text-lg">
-                You can call me Ryan. I craft clean interfaces, thoughtful
-                motion, and timeless neutral tones.
-              </p>
-            </div>
-            {/* Large profile on the right */}
-            <div className="block">
-              <div className="relative h-32 w-32 sm:h-56 sm:w-56 rounded-full ring-4 ring-white/70 dark:ring-white/20 shadow-xl overflow-hidden mx-auto sm:mx-0">
+        <WorkshopDecorations targetRef={heroRef} />
+        <div className="hero-section__inner">
+          <div className="hero-copy">
+            <div className="hero-identity">
+              <div className="hero-portrait">
                 <Image
                   src="/profile.jpg"
-                  alt="Profile"
+                  alt="Aryanto Tri Nashrullah"
                   fill
-                  className="object-cover"
+                  sizes="96px"
+                  priority
                 />
               </div>
+              <div>
+                <p className="eyebrow">ARYANTO TRI NASHRULLAH / RYAN</p>
+                <p className="hero-identity__role">
+                  TELECOMMUNICATIONS ENGINEERING STUDENT · PENS
+                </p>
+              </div>
             </div>
+            <h1
+              id="hero-title"
+              aria-label="Digital craft. Grounded in engineering."
+            >
+              <span className="hero-title__line" aria-hidden="true">
+                {renderHeroWords("Digital craft.", 0)}
+              </span>
+              <span
+                className="hero-title__line hero-title__line--accent"
+                aria-hidden="true"
+              >
+                {renderHeroWords("Grounded in engineering.", 14)}
+              </span>
+            </h1>
+            <p className="hero-copy__intro">
+              Telecommunications student and web developer building useful
+              digital experiences, from thoughtful interfaces to connected
+              systems.
+            </p>
+            <div className="hero-actions">
+              <a className="button-primary" href="#work">
+                Explore selected work
+              </a>
+              <a className="text-link" href="#contact">
+                Get in touch
+              </a>
+            </div>
+            <SocialLinks className="hero-socials" />
           </div>
         </div>
-      </motion.section>
+        <a className="scroll-cue" href="#expertise">
+          SCROLL TO EXPLORE
+        </a>
+      </section>
 
-      {/* Infinite Carousel */}
-      <section className="w-full overflow-hidden bg-white py-8 border-b border-zinc-200/60 dark:bg-black dark:border-zinc-800/80">
-        <div className="mx-auto max-w-7xl px-6 mb-6"></div>
-        <div className="flex relative">
-          <motion.div
-            className="flex gap-16 whitespace-nowrap"
-            animate={{ x: ["0%", "-50%"] }}
-            transition={{
-              repeat: Infinity,
-              ease: "linear",
-              duration: 20,
-            }}
+      <section className="about-section content-width" id="about">
+        <div className="about-section__copy">
+          <div className="section-index">
+            <span>01</span>
+            <span>ABOUT ME</span>
+          </div>
+          <h2>Curious by nature. Practical by design.</h2>
+          <p>
+            I’m Ryan, a software engineering graduate and Telecommunications
+            Engineering student at PENS. I enjoy turning complex ideas into
+            clear, useful products, and I’m especially interested in networking,
+            cloud computing, and digital infrastructure.
+          </p>
+          <a
+            className="text-link"
+            href="https://www.linkedin.com/in/aryanto-tri-nashrullah-a588a2415"
+            target="_blank"
+            rel="noreferrer"
           >
-            {[...companies, ...companies].map((company, i) => (
-              <div key={i} className="flex items-center justify-center">
-                <span className="text-2xl font-bold text-zinc-300 dark:text-zinc-700 uppercase tracking-widest">
-                  {company}
-                </span>
-              </div>
-            ))}
-          </motion.div>
+            More about my background
+          </a>
+        </div>
+        <AboutPortrait />
+      </section>
+
+      <section className="intro-section content-width" id="expertise">
+        <div className="section-index">
+          <span>02</span>
+          <span>WHAT I DO</span>
+        </div>
+        <div className="intro-section__content">
+          <h2>
+            Software meets hardware.
+            <br />
+            <span>Curiosity connects the two.</span>
+          </h2>
+          <p>
+            I work across frontend and backend development, hosting and server
+            management, and the networks that bring digital products together.
+            I care about practical ideas, dependable systems, and details that
+            make technology easier to use.
+          </p>
+          <p className="capabilities">
+            <span>WEB & BACKEND</span>
+            <span>NETWORKING</span>
+            <span>CLOUD & SERVERS</span>
+            <span>TELECOMMUNICATIONS</span>
+          </p>
         </div>
       </section>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-col px-6 sm:px-8 bg-white dark:bg-black">
-        {/* Feature tiles: link to in-page sections */}
-        <section className="py-10 border-b border-zinc-200/60 dark:border-zinc-800/80">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            {[
-              {
-                title: "Portfolio",
-                href: "#work",
-                cta: "View work",
-                img: "/porto.jpg",
-              },
-              {
-                title: "About Me",
-                href: "#about",
-                cta: "Learn more",
-                img: "/about1.jpg",
-              },
-            ].map((t, i) => (
-              <motion.a
-                key={t.title}
-                href={t.href}
-                initial={{ opacity: 0, y: 12 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.3 }}
-                transition={{ delay: i * 0.06, duration: 0.4 }}
-                className="group overflow-hidden rounded-xl border border-zinc-200/60 dark:border-zinc-800/80 bg-white dark:bg-zinc-900 relative"
-              >
-                <div className="aspect-[4/3] relative bg-zinc-100 dark:bg-zinc-800">
-                  <Image
-                    src={t.img}
-                    alt={t.title}
-                    fill
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-black/10 group-hover:bg-black/0 transition-colors" />
-                </div>
-                <div className="p-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-medium text-black dark:text-zinc-50">
-                      {t.title}
-                    </h3>
-                    <span className="text-xs text-zinc-600 dark:text-zinc-400 group-hover:underline">
-                      {t.cta}
-                    </span>
-                  </div>
-                </div>
-              </motion.a>
-            ))}
+      <section className="work-section content-width" id="work">
+        <div className="section-heading">
+          <div className="section-index">
+            <span>03</span>
+            <span>SELECTED WORK</span>
           </div>
-        </section>
+          <h2>Built to be useful.</h2>
+          <p>A few projects shaped by real needs and practical problem solving.</p>
+        </div>
 
-        {/* Story */}
-        <motion.section
-          id="story"
-          initial={{ opacity: 0, y: 10 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.5 }}
-          className="py-16 border-b border-zinc-200/60 dark:border-zinc-800/80"
-        >
-          <h2 className="text-2xl font-semibold text-black dark:text-zinc-50 mb-4">
-            Watch my story
-          </h2>
-          <div className="rounded-xl overflow-hidden bg-zinc-100 dark:bg-zinc-800 aspect-video relative">
-            <Image
-              src="/story1.jpg"
-              alt="My Story"
-              fill
-              className="object-cover"
-            />
-          </div>
-          <p className="mt-4 max-w-2xl text-zinc-600 dark:text-zinc-400">
-            A short reel about process, craft, and attention to detail.
-          </p>
-        </motion.section>
+        <PortfolioFolders
+          projects={projects}
+          certificates={certificates}
+          awards={awards}
+        />
+      </section>
 
-        {/* Expertise */}
-        <section
-          id="expertise"
-          className="py-16 border-b border-zinc-200/60 dark:border-zinc-800/80"
-        >
-          <h2 className="text-2xl font-semibold text-black dark:text-zinc-50 mb-8">
-            Expertise
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-6">
-            {[
-              {
-                t: "Interface Design",
-                d: "Systems, layouts, and visual polish.",
-              },
-              { t: "Interaction", d: "Micro‑animations and smooth flows." },
-              { t: "Performance", d: "Fast, accessible, and stable builds." },
-              { t: "Delivery", d: "Clean code, docs, and handoff." },
-            ].map((s, i) => (
-              <motion.div
-                key={s.t}
-                initial={{ opacity: 0, y: 12 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.3 }}
-                transition={{ delay: i * 0.05, duration: 0.4 }}
-                className="rounded-xl border border-zinc-200/60 dark:border-zinc-800/80 bg-white dark:bg-zinc-900 p-4"
-              >
-                <p className="text-lg font-medium text-black dark:text-zinc-50">
-                  {s.t}
-                </p>
-                <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                  {s.d}
-                </p>
-              </motion.div>
-            ))}
-          </div>
-        </section>
-
-        {/* Education */}
-        <section className="py-16 border-b border-zinc-200/60 dark:border-zinc-800/80">
-          <h2 className="text-2xl font-semibold text-black dark:text-zinc-50 mb-8">
-            Education
-          </h2>
-          <div className="space-y-8">
-            {[
-              {
-                school: "SMKN 2 Buduran Sidoarjo",
-                degree: "Software Engineering (RPL)",
-                year: "2023 - 2026",
-                desc: "Vocational high school focused on practical software development skills, including web programming, database management, and object-oriented programming.",
-              },
-              {
-                school: "SMPN 2 Sidoarjo",
-                degree: "Junior High School",
-                year: "2020 - 2023",
-                desc: "A reputable public school in Sidoarjo known for its strong academic curriculum and emphasis on character building and discipline.",
-              },
-            ].map((edu, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 10 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
-                className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2"
-              >
-                <div className="max-w-xl">
-                  <h3 className="text-lg font-medium text-black dark:text-zinc-50">
-                    {edu.school}
-                  </h3>
-                  <p className="text-zinc-600 dark:text-zinc-400 mt-1">
-                    {edu.degree}
-                  </p>
-                  <p className="text-sm text-zinc-500 dark:text-zinc-500 mt-2">
-                    {edu.desc}
-                  </p>
-                </div>
-                <span className="text-sm font-mono text-zinc-500 dark:text-zinc-400 shrink-0">
-                  {edu.year}
-                </span>
-              </motion.div>
-            ))}
-          </div>
-        </section>
-
-        {/* Experience */}
-        <section className="py-16 border-b border-zinc-200/60 dark:border-zinc-800/80">
-          <h2 className="text-2xl font-semibold text-black dark:text-zinc-50 mb-8">
-            Experience
-          </h2>
-          <div className="space-y-8">
-            {[
-              {
-                role: "Web Developer (Freelance Team)",
-                company: "Heptabyte",
-                year: "2025 - Present",
-                desc: "Collaborating with the Heptabyte team to deliver custom web solutions for various clients. Managing projects from concept to deployment using modern web technologies.",
-              },
-              {
-                role: "Web Developer Intern",
-                company: "CV Hexa Integra Mandiri",
-                year: "2025",
-                desc: "Completed an internship focused on web development, contributing to internal projects and gaining practical experience in professional software development workflows.",
-              },
-            ].map((exp, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 10 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
-                className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2"
-              >
-                <div className="max-w-xl">
-                  <h3 className="text-lg font-medium text-black dark:text-zinc-50">
-                    {exp.role}
-                  </h3>
-                  <p className="text-zinc-600 dark:text-zinc-400 mt-1">
-                    {exp.company}
-                  </p>
-                  <p className="text-sm text-zinc-500 dark:text-zinc-500 mt-2">
-                    {exp.desc}
-                  </p>
-                </div>
-                <span className="text-sm font-mono text-zinc-500 dark:text-zinc-400 shrink-0">
-                  {exp.year}
-                </span>
-              </motion.div>
-            ))}
-          </div>
-        </section>
-
-        {/* Portfolio gallery */}
-        <section
-          id="work"
-          className="py-16 border-b border-zinc-200/60 dark:border-zinc-800/80"
-        >
-          <h2 className="text-2xl font-semibold text-black dark:text-zinc-50 mb-6">
-            Recent Work
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {projects.map((project, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 10 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.4 }}
-                onClick={() => setSelectedProject(project)}
-                className="group overflow-hidden rounded-xl border border-zinc-200/60 dark:border-zinc-800/80 bg-white dark:bg-zinc-900 cursor-pointer"
-              >
-                <div className="aspect-video relative bg-zinc-100 dark:bg-zinc-800">
-                  {project.img ? (
-                    <>
-                      <Image
-                        src={project.img}
-                        alt={project.title}
-                        fill
-                        className="object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
-                    </>
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center">
-                      <span className="text-sm font-medium text-zinc-400 dark:text-zinc-500">
-                        Upcoming
-                      </span>
-                    </div>
-                  )}
-                </div>
-                <div className="p-3">
-                  <p className="text-sm text-zinc-700 dark:text-zinc-300">
-                    {project.title}
-                  </p>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </section>
-
-        {/* Project Detail Modal */}
-        <AnimatePresence>
-          {selectedProject && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setSelectedProject(null)}
-              className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
-            >
-              <motion.div
-                initial={{ scale: 0.95, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.95, opacity: 0 }}
-                onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-2xl rounded-2xl bg-white dark:bg-zinc-900 p-6 shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden flex flex-col"
-              >
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="text-xl font-bold text-black dark:text-white">
-                    {selectedProject.title}
-                  </h3>
-                  <button
-                    onClick={() => setSelectedProject(null)}
-                    className="p-2 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="text-zinc-500"
-                    >
-                      <line x1="18" y1="6" x2="6" y2="18"></line>
-                      <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                  </button>
-                </div>
-                <div className="aspect-video relative w-full bg-zinc-100 dark:bg-zinc-800 rounded-lg mb-6 overflow-hidden">
-                  <Image
-                    src={selectedProject.img}
-                    alt={selectedProject.title}
-                    fill
-                    className="object-cover"
-                  />
-                </div>
-                <p className="text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                  {selectedProject.description}
-                </p>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Awards */}
-        <motion.section
-          id="awards"
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.5 }}
-          className="py-16 border-b border-zinc-200/60 dark:border-zinc-800/80"
-        >
-          <h2 className="text-2xl font-semibold text-black dark:text-zinc-50 mb-8">
-            Award Winning
-          </h2>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* Highlighted Award - Made Clickable */}
-            <motion.div
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() =>
-                setSelectedAward({
-                  name: "JHIC 2025",
-                  year: "2025",
-                  img: "/project3.png", // Added image for detail view
-                  description:
-                    "A prestigious national-level competition organized by Jagoan Cloud and Komdigi. Our team competed against over 300 teams to develop an innovative, cloud-based school website. This achievement was highlighted in national media outlets like Radar Jatim and Antara News.",
-                })
-              }
-              className="relative group overflow-hidden rounded-2xl bg-zinc-100 dark:bg-zinc-900 cursor-pointer"
-            >
-              <div className="aspect-[4/3] relative">
-                <Image
-                  src="/porto.jpg"
-                  alt="JHIC 2025"
-                  fill
-                  className="object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors" />
-                <div className="absolute bottom-0 left-0 p-6 bg-gradient-to-t from-black/90 to-transparent w-full">
-                  <span className="inline-block px-3 py-1 mb-2 text-xs font-medium text-white bg-black/50 backdrop-blur-md rounded-full border border-white/10">
-                    National Competition
-                  </span>
-                  <h3 className="text-2xl font-bold text-white">JHIC 2025</h3>
-                  <p className="mt-2 text-zinc-200 text-sm max-w-md">
-                    National web competition by Jagoan Cloud & Komdigi. 300+
-                    teams competed to build the best cloud-based school website.
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-
-            {/* Other Awards List */}
-            <div className="flex flex-col justify-center gap-6">
-              <p className="text-zinc-600 dark:text-zinc-400 mb-2">
-                Recognized by organizers and national media for innovation in
-                school website development.
-              </p>
-              {[
-                {
-                  title: "Jagoan Cloud",
-                  award: "Organizer",
-                  year: "2025",
-                  description:
-                    "Cloud hosting provider and competition organizer.",
-                },
-                {
-                  title: "Komdigi",
-                  award: "Organizer",
-                  year: "2025",
-                  description: "Ministry of Communication and Digital Affairs.",
-                },
-                {
-                  title: "Radar Jatim",
-                  award: "Media Coverage",
-                  year: "2025",
-                  description: "Featured in regional news coverage.",
-                },
-                {
-                  title: "Antara News",
-                  award: "Media Coverage",
-                  year: "2025",
-                  description: "Featured in national news coverage.",
-                },
-              ].map((item, i) => (
-                <motion.div
-                  key={i}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() =>
-                    setSelectedAward({
-                      name: item.title,
-                      year: item.year,
-                      description: item.description,
-                    })
-                  }
-                  className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-4 last:border-0 cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-900/50 p-2 rounded-lg transition-colors"
-                >
-                  <div>
-                    <h4 className="font-medium text-black dark:text-zinc-50">
-                      {item.title}
-                    </h4>
-                    <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                      {item.award}
-                    </p>
-                  </div>
-                  <span className="text-sm font-mono text-zinc-400">
-                    {item.year}
-                  </span>
-                </motion.div>
-              ))}
+      <section className="journey-section" id="journey">
+        <div className="content-width">
+          <div className="section-heading">
+            <div className="section-index">
+              <span>04</span>
+              <span>THE JOURNEY</span>
             </div>
+            <h2>Learning by building.</h2>
+            <p>
+              A path from software engineering into telecommunications,
+              connected by a lasting interest in how things work.
+            </p>
           </div>
-        </motion.section>
 
-        {/* Awards & Recognitions */}
-        <section className="py-16 border-b border-zinc-200/60 dark:border-zinc-800/80">
-          <h2 className="text-2xl font-semibold text-black dark:text-zinc-50 mb-6">
-            Awards & Recognitions
-          </h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-            {recognitions.map((a, i) => (
-              <motion.div
-                key={`${a.name}-${i}`}
-                initial={{ opacity: 0, y: 8 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.3 }}
-                onClick={() => setSelectedAward(a)} // Set selected award on click
-                className="rounded-lg border border-zinc-200/60 dark:border-zinc-800/80 bg-white dark:bg-zinc-900 p-3 cursor-pointer hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors"
-              >
-                <div className="aspect-video relative bg-zinc-100 dark:bg-zinc-800 mb-2 overflow-hidden rounded-md">
-                  {a.img ? (
-                    <Image
-                      src={a.img}
-                      alt={a.name}
-                      fill
-                      className="object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center">
-                      <span className="text-xs font-medium text-zinc-400 dark:text-zinc-500">
-                        Upcoming
-                      </span>
-                    </div>
-                  )}
-                </div>
-                <p className="text-xs font-medium text-black dark:text-zinc-50">
-                  {a.img ? a.name : "Upcoming"}
-                </p>
-                <p className="text-xs text-zinc-700 dark:text-zinc-300">
-                  {a.img ? a.year : "Soon"}
-                </p>
-              </motion.div>
-            ))}
-          </div>
-        </section>
-
-        {/* Award Detail Modal */}
-        <AnimatePresence>
-          {selectedAward && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setSelectedAward(null)}
-              className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-            >
-              <motion.div
-                initial={{ scale: 0.95, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.95, opacity: 0 }}
-                onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-3xl rounded-2xl bg-white dark:bg-zinc-900 p-6 sm:p-8 shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden"
-              >
-                <div className="flex justify-end mb-2">
-                  <button
-                    onClick={() => setSelectedAward(null)}
-                    className="p-2 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="text-zinc-500"
-                    >
-                      <line x1="18" y1="6" x2="6" y2="18"></line>
-                      <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  {/* Left Column: Description & Date */}
-                  <div className="flex flex-col justify-center">
-                    <span className="inline-block px-3 py-1 mb-4 text-xs font-medium text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800 rounded-full w-fit">
-                      {selectedAward.year}
-                    </span>
-                    <h3 className="text-2xl sm:text-3xl font-bold text-black dark:text-white mb-4">
-                      {selectedAward.name}
-                    </h3>
-                    <p className="text-zinc-600 dark:text-zinc-300 text-base leading-relaxed">
-                      {selectedAward.description}
-                    </p>
-                    <div className="mt-6 pt-6 border-t border-zinc-100 dark:border-zinc-800">
-                      <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                        Awarded for excellence in design and implementation.
+          <div className="journey-grid">
+            <div className="journey-column">
+              <h3>Education</h3>
+              <div className="timeline">
+                {education.map((item) => (
+                  <article className="timeline-entry" key={item.institution}>
+                    <p className="timeline-entry__period">{item.period}</p>
+                    <h4>{item.program}</h4>
+                    <p className="timeline-entry__place">{item.institution}</p>
+                    {item.description && (
+                      <p className="timeline-entry__description">
+                        {item.description}
                       </p>
-                    </div>
-                  </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            </div>
 
-                  {/* Right Column: Image Preview */}
-                  <div className="flex flex-col gap-2">
-                    <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                      Website Preview
+            <div className="journey-column">
+              <h3>Experience</h3>
+              <div className="timeline">
+                {experience.map((item) => (
+                  <article className="timeline-entry" key={item.organization}>
+                    <p className="timeline-entry__period">{item.period}</p>
+                    <h4>{item.role}</h4>
+                    <p className="timeline-entry__place">{item.organization}</p>
+                    <p className="timeline-entry__description">
+                      {item.description}
                     </p>
-                    <div className="aspect-video bg-zinc-100 dark:bg-zinc-800 rounded-xl overflow-hidden relative">
-                      {selectedAward.img ? (
-                        <Image
-                          src={selectedAward.img}
-                          alt={selectedAward.name}
-                          fill
-                          className="object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-zinc-400 dark:text-zinc-600">
-                          <span className="text-sm">No Preview Available</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* About */}
-        <motion.section
-          id="about"
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.5 }}
-          className="py-16 border-b border-zinc-200/60 dark:border-zinc-800/80"
-        >
-          <h2 className="text-2xl font-semibold text-black dark:text-zinc-50 mb-6">
-            About Me
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-6">
-            <div className="aspect-video rounded-xl bg-zinc-100 dark:bg-zinc-800 relative overflow-hidden">
-              <Image
-                src="/design.png"
-                alt="Design"
-                fill
-                className="object-cover"
-              />
-            </div>
-            <div className="aspect-video rounded-xl bg-zinc-100 dark:bg-zinc-800 relative overflow-hidden">
-              <Image
-                src="/toolkit.png"
-                alt="Toolkit"
-                fill
-                className="object-cover"
-              />
-            </div>
-            <div className="aspect-video rounded-xl bg-zinc-100 dark:bg-zinc-800 relative overflow-hidden">
-              <Image
-                src="/collaborate.jpg"
-                alt="Collaborate"
-                fill
-                className="object-cover"
-              />
+                  </article>
+                ))}
+              </div>
             </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            <p className="text-zinc-700 dark:text-zinc-300">
-              I value clarity, performance, and small details that make
-              interfaces feel effortless.
-            </p>
-            <p className="text-zinc-700 dark:text-zinc-300">
-              My toolkit: Next.js, React, TypeScript, Tailwind, and modern
-              workflows.
-            </p>
-            <p className="text-zinc-700 dark:text-zinc-300">
-              I collaborate closely and iterate quickly to reach a refined
-              outcome.
-            </p>
-          </div>
-        </motion.section>
+        </div>
+      </section>
 
-        {/* Contact Us (Supabase) - Centered */}
-        <motion.section
-          id="contact"
-          initial={{ opacity: 0, y: 8 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.4 }}
-          className="py-16 border-t border-zinc-200/60 dark:border-zinc-800/80 flex flex-col items-center text-center"
-        >
-          <h2 className="text-2xl font-semibold text-black dark:text-zinc-50 mb-6">
-            Contact Us
-          </h2>
-          <form
-            onSubmit={handleContactSubmit}
-            className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full max-w-2xl text-left"
-          >
-            <input
-              name="name"
-              required
-              placeholder="Your name"
-              className="h-11 rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-zinc-800 dark:text-zinc-200"
-            />
-            <input
-              name="email"
-              type="email"
-              required
-              placeholder="Email"
-              className="h-11 rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-zinc-800 dark:text-zinc-200"
-            />
-            <textarea
-              name="message"
-              required
-              placeholder="Your message"
-              className="sm:col-span-2 min-h-[120px] rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-zinc-800 dark:text-zinc-200"
-            />
-            <button
-              type="submit"
-              disabled={submitting}
-              className="sm:col-span-2 inline-flex h-11 items-center justify-center rounded-full bg-black text-white dark:bg-zinc-100 dark:text-black px-5 transition-colors hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-60"
+      <InteractiveIdCard />
+      <CommunityCorner
+        loadComments={loadPortfolioComments}
+        postComment={postPortfolioComment}
+        loadScores={loadDroneWarScores}
+        saveScore={saveDroneWarScore}
+      />
+      <section className="contact-section" id="contact">
+        <div className="content-width contact-section__inner">
+          <div className="contact-copy">
+            <div className="section-index section-index--light">
+              <span>07</span>
+              <span>CONTACT</span>
+            </div>
+            <h2>
+              Have a good
+              <br />
+              <span>problem to solve?</span>
+            </h2>
+            <p>
+              Open to thoughtful collaborations, freelance work, and
+              conversations about technology.
+            </p>
+            <a
+              className="contact-email"
+              href="mailto:aryantotrinasrullah77@gmail.com"
             >
-              {submitting ? "Sending..." : "Send"}
+              aryantotrinasrullah77@gmail.com
+            </a>
+            <SocialLinks className="contact-socials" />
+          </div>
+
+          <form className="contact-form" onSubmit={handleContactSubmit}>
+            <label>
+              <span>Your name</span>
+              <input name="name" autoComplete="name" required />
+            </label>
+            <label>
+              <span>Email address</span>
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+              />
+            </label>
+            <label>
+              <span>What would you like to discuss?</span>
+              <textarea name="message" rows={4} required />
+            </label>
+            <button type="submit" disabled={submitting}>
+              {submitting ? "Sending…" : "Send message"}
             </button>
+            {status && (
+              <p className="form-status" role="status">
+                {status}
+              </p>
+            )}
           </form>
-          {status && (
-            <p className="mt-4 text-sm text-zinc-700 dark:text-zinc-300">
-              {status}
-            </p>
-          )}
-        </motion.section>
-      </main>
-    </div>
+        </div>
+      </section>
+    </main>
   );
 }
