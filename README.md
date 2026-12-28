@@ -22,7 +22,15 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 
 ## Supabase setup
 
-Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` and in the deployment environment. Run `supabase/migrations/20261228172000_portfolio_community.sql` once in the Supabase SQL Editor to enable public comments and the drone game leaderboard.
+Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` and in the Vercel project settings. Without these public values, the static portfolio still builds, but community and admin features remain unavailable.
+
+Run the SQL files in `supabase/migrations/` in filename order in the Supabase SQL Editor. The admin migration creates the portfolio content tables, comment moderation policies, admin allowlist, and public media bucket. The email MFA migration adds one-time codes and changes admin write policies so a password-only session cannot manage portfolio data.
+
+To create the first admin, set these variables locally in `.env.local`: `SUPABASE_SERVICE_ROLE_KEY`, `PORTFOLIO_ADMIN_EMAIL`, and `PORTFOLIO_ADMIN_PASSWORD`. Use a unique password with at least 12 characters, including lowercase, uppercase, a number, and a symbol. Run `npm run seed:admin` to create or update the Supabase Auth user and allowlist it as an admin.
+
+Set `SUPABASE_SERVICE_ROLE_KEY`, `PORTFOLIO_ADMIN_EMAIL`, and `GMAIL_APP_PASSWORD` in Vercel as server-only environment variables for email verification. Never prefix the service-role key with `NEXT_PUBLIC_` or commit it. The dashboard at `/admin` asks for the account password and then emails a six-digit code to the configured admin email. Codes expire after five minutes, are limited to five verification attempts, and sending is rate-limited.
+
+Portfolio writes, uploads, and comment moderation are restricted by Supabase Row Level Security to admin sessions that have completed email verification. Public clients use only the publishable key. Apply all migrations before running the seeder or using the dashboard.
 
 ## Learn More
 

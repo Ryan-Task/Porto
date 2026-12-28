@@ -6,15 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "seed:admin": "node scripts/seed-admin.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
-    "@types/nodemailer": "^7.0.4",
     "framer-motion": "^12.23.25",
-    "next": "16.0.7",
-    "nodemailer": "^7.0.11",
+    "next": "^16.5.3",
+    "nodemailer": "^11.4.1",
     "react": "19.2.0",
     "react-dom": "19.2.0"
   },
@@ -24,7 +24,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.0.6",
+    "eslint-config-next": "^16.5.3",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

@@ -115,6 +115,7 @@ export default function PortfolioFolders({
                         alt={`${file.title} preview`}
                         fill
                         sizes="(max-width: 720px) calc(100vw - 3rem), (max-width: 1000px) 44vw, 30vw"
+                        unoptimized={file.image.startsWith("http")}
                       />
                       <a
                         className="folder-document__image-link"

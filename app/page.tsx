@@ -1,11 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { createClient } from "@supabase/supabase-js";
 import WorkshopDecorations from "../components/WorkshopDecorations";
 import PortfolioFolders from "../components/PortfolioFolders";
+import type { PortfolioFile } from "../components/PortfolioFolders";
 import InteractiveIdCard from "../components/InteractiveIdCard";
 import AboutPortrait from "../components/AboutPortrait";
 import IntroLoader from "../components/IntroLoader";
@@ -54,6 +55,7 @@ const supabase = createClient(
 );
 
 async function loadPortfolioComments(): Promise<PortfolioComment[]> {
+  if (!communitySupabase) throw new Error("Community features are not configured.");
   const { data, error } = await communitySupabase
     .from("portfolio_comments")
     .select("id, display_name, content, created_at")
@@ -68,6 +70,7 @@ async function postPortfolioComment(
   displayName: string,
   content: string,
 ): Promise<PortfolioComment> {
+  if (!communitySupabase) throw new Error("Community features are not configured.");
   const { data, error } = await communitySupabase
     .from("portfolio_comments")
     .insert({ display_name: displayName, content })
@@ -80,6 +83,7 @@ async function postPortfolioComment(
 }
 
 async function loadDroneWarScores(): Promise<DroneWarScore[]> {
+  if (!communitySupabase) throw new Error("Community features are not configured.");
   const { data, error } = await communitySupabase
     .from("drone_war_scores")
     .select("id, player_name, score, created_at")
@@ -95,6 +99,7 @@ async function saveDroneWarScore(
   playerName: string,
   score: number,
 ): Promise<DroneWarScore> {
+  if (!communitySupabase) throw new Error("Community features are not configured.");
   const { data, error } = await communitySupabase
     .from("drone_war_scores")
     .insert({ player_name: playerName, score })
@@ -251,10 +256,80 @@ const education = [
   },
 ];
 
+type PortfolioItemRow = {
+  kind: "project" | "certificate" | "award";
+  title: string;
+  category: string;
+  description: string;
+  image_url: string | null;
+  image_variant: "mobile" | null;
+  stack: string | null;
+};
+
 export default function Home() {
   const heroRef = useRef<HTMLElement>(null);
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [portfolioFiles, setPortfolioFiles] = useState<{
+    projects: PortfolioFile[];
+    certificates: PortfolioFile[];
+    awards: PortfolioFile[];
+  }>({
+    projects,
+    certificates,
+    awards,
+  });
+
+  useEffect(() => {
+    const client = communitySupabase;
+    if (!client) return;
+    let active = true;
+
+    async function loadPortfolioFiles(
+      supabaseClient: NonNullable<typeof communitySupabase>,
+    ) {
+      const { data, error } = await supabaseClient
+        .from("portfolio_items")
+        .select(
+          "kind, title, category, description, image_url, image_variant, stack",
+        )
+        .eq("is_published", true)
+        .order("sort_order", { ascending: true });
+
+      if (error) {
+        console.error("Could not load portfolio items:", error);
+        return;
+      }
+
+      if (!active || !data) return;
+
+      const grouped: Record<PortfolioItemRow["kind"], PortfolioFile[]> = {
+        project: [],
+        certificate: [],
+        award: [],
+      };
+      for (const item of data as PortfolioItemRow[]) {
+        grouped[item.kind].push({
+          title: item.title,
+          category: item.category,
+          description: item.description,
+          image: item.image_url ?? undefined,
+          imageVariant: item.image_variant ?? undefined,
+          stack: item.stack ?? undefined,
+        });
+      }
+      setPortfolioFiles({
+        projects: grouped.project,
+        certificates: grouped.certificate,
+        awards: grouped.award,
+      });
+    }
+
+    void loadPortfolioFiles(client);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleContactSubmit(
     event: React.FormEvent<HTMLFormElement>,
@@ -420,11 +495,7 @@ export default function Home() {
           <p>A few projects shaped by real needs and practical problem solving.</p>
         </div>
 
-        <PortfolioFolders
-          projects={projects}
-          certificates={certificates}
-          awards={awards}
-        />
+        <PortfolioFolders {...portfolioFiles} />
       </section>
 
       <section className="journey-section" id="journey">
